@@ -28,7 +28,6 @@ body {
     display: none !important;
 }
 
-/* خلفية متحركة احترافية */
 .ambient-bg {
     position: fixed;
     inset: 0;
@@ -96,7 +95,6 @@ body {
     }
 }
 
-/* شاشة تسجيل الدخول المتحركة */
 .screen-center {
     position: relative;
     z-index: 1;
@@ -193,10 +191,6 @@ body {
     filter: brightness(1.06);
 }
 
-.primary-btn:active {
-    transform: translateY(0);
-}
-
 .switch-mode {
     margin-top: 18px;
     text-align: center;
@@ -211,10 +205,6 @@ body {
     margin-right: 4px;
 }
 
-.switch-mode a:hover {
-    text-decoration: underline;
-}
-
 .error-msg {
     margin-top: 12px;
     min-height: 20px;
@@ -223,7 +213,6 @@ body {
     color: #f87171;
 }
 
-/* واجهة الاستوديو بعد تسجيل الدخول */
 .studio-wrapper {
     position: relative;
     z-index: 1;
@@ -414,7 +403,7 @@ body {
     border: 1px solid rgba(56, 189, 248, 0.35);
     border-radius: 16px;
     padding: 10px;
-    max-width: 360px;
+    max-width: 380px;
 }
 
 .generated-img-card img {
@@ -505,12 +494,6 @@ body {
     font-size: 14px;
     cursor: pointer;
     white-space: nowrap;
-    transition: transform 0.2s, filter 0.2s;
-}
-
-.send-btn:hover {
-    transform: translateY(-1px);
-    filter: brightness(1.08);
 }
 
 @media (max-width: 640px) {

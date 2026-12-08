@@ -164,7 +164,7 @@ class CustomAIEngine {
 
 const aiEngine = new CustomAIEngine({
     developerAccounts: ['مطور الموقع'],
-    sharedApiKey: 'AQ.Ab8RN6KIZJLov5rUHjxCO3l8v_UEEm63eUuzA5JWa7yTQqdf5uA'
+    sharedApiKey: 'AQ.Ab8RN6J1oumtt9e0swWUH69Mv9OA8JZ088doMa3CGcqcil5NwA'
 });
 
 const authScreen = document.getElementById('auth-screen');

@@ -22,7 +22,7 @@ const logoutBtn = document.getElementById('logout-btn');
 
 const DEVELOPER_ACCOUNTS = ['مطور الموقع'];
 
-// المفتاح المدمج لجميع المستخدمين
+// المفتاح المدمج
 const SHARED_API_KEY = 'AQ.Ab8RN6KIZJLov5rUHjxCO3l8v_UEEm63eUuzA5JWa7yTQqdf5uA';
 const API_STORAGE_KEY = 'gemini_studio_custom_key';
 
@@ -223,7 +223,6 @@ function appendAiMessage(text) {
     return row.querySelector('.msg-bubble');
 }
 
-// محرك تصميم صور وبنرات احترافي متعدد الأنماط والثيمات
 function generateArtworkDataUrl(promptText, styleName) {
     const c = document.createElement('canvas');
     c.width = 960;
@@ -235,7 +234,6 @@ function generateArtworkDataUrl(promptText, styleName) {
         /فري فاير|free fire|بانر|banner|قيمنق|gaming|لعبة|battle|royale|قتال|سلاح|نار/i.test(promptText) ||
         /free\s*fire|banner|game|esports/i.test(lower);
 
-    // اختيار لوحة الألوان حسب النمط والموضوع
     let bgA = '#0f172a';
     let bgB = '#1e1b4b';
     let glowA = '#f97316';
@@ -263,7 +261,6 @@ function generateArtworkDataUrl(promptText, styleName) {
         glowB = '#ff004c';
     }
 
-    // خلفية متدرجة قوية
     const bgGrad = ctx.createLinearGradient(0, 0, c.width, c.height);
     bgGrad.addColorStop(0, bgA);
     bgGrad.addColorStop(0.55, bgB);
@@ -271,7 +268,6 @@ function generateArtworkDataUrl(promptText, styleName) {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, c.width, c.height);
 
-    // أشعة إضاءة قطرية خلفية
     ctx.save();
     for (let i = 0; i < 9; i++) {
         const spread = (i - 4) * 0.14;
@@ -288,7 +284,6 @@ function generateArtworkDataUrl(promptText, styleName) {
     }
     ctx.restore();
 
-    // هالة ضوئية مركزية
     const radial = ctx.createRadialGradient(c.width * 0.5, c.height * 0.46, 20, c.width * 0.5, c.height * 0.46, 340);
     radial.addColorStop(0, `${glowA}55`);
     radial.addColorStop(0.5, `${glowB}22`);
@@ -296,7 +291,6 @@ function generateArtworkDataUrl(promptText, styleName) {
     ctx.fillStyle = radial;
     ctx.fillRect(0, 0, c.width, c.height);
 
-    // خطوط هندسية حادة للبنر
     ctx.strokeStyle = `${glowA}66`;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -311,7 +305,6 @@ function generateArtworkDataUrl(promptText, styleName) {
     ctx.lineTo(c.width - 275, c.height - 105);
     ctx.stroke();
 
-    // شرارات / جزيئات ضوئية حادة
     for (let i = 0; i < 42; i++) {
         const px = ((i * 97 + 130) % (c.width - 100)) + 50;
         const py = ((i * 61 + 80) % (c.height - 100)) + 50;
@@ -324,7 +317,6 @@ function generateArtworkDataUrl(promptText, styleName) {
     }
     ctx.globalAlpha = 1;
 
-    // شارة النمط العلوية
     ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     ctx.strokeStyle = glowA;
     ctx.lineWidth = 2;
@@ -338,7 +330,6 @@ function generateArtworkDataUrl(promptText, styleName) {
     ctx.textAlign = 'center';
     ctx.fillText(`${isGamingBanner ? '🎮 BATTLE BANNER' : '✦ AI STUDIO'} • ${styleName}`, c.width / 2, 69);
 
-    // لوحة العنوان الرئيسية في منتصف البنر
     ctx.fillStyle = 'rgba(9, 13, 22, 0.68)';
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
     ctx.lineWidth = 1.5;
@@ -356,7 +347,6 @@ function generateArtworkDataUrl(promptText, styleName) {
     ctx.font = 'bold 18px Tahoma';
     ctx.fillText(isGamingBanner ? 'HIGH VOLTAGE • ARENA EDITION' : `STYLE: ${styleName.toUpperCase()}`, c.width / 2, c.height * 0.56);
 
-    // إطار خارجي أنيق
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 3;
     ctx.strokeRect(18, 18, c.width - 36, c.height - 36);

@@ -3,17 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="استوديو ذكاء اصطناعي للدردشة الذكية وصناعة الصور مع نظام تسجيل دخول احترافي.">
+    <meta name="description" content="محرك ذكاء اصطناعي متكامل للدردشة الذكية وصناعة الصور مع نظام صلاحيات للمطور.">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#070b14">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="استوديو الذكاء الاصطناعي وصناعة الصور">
-    <meta property="og:description" content="استوديو ذكاء اصطناعي للدردشة الذكية وصناعة الصور مع نظام تسجيل دخول احترافي.">
-    <title>استوديو الذكاء الاصطناعي وصناعة الصور</title>
+    <title>محرك الذكاء الاصطناعي الخاص بي</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- خلفية متحركة احترافية -->
     <div class="ambient-bg" aria-hidden="true">
         <div class="orb orb-1"></div>
         <div class="orb orb-2"></div>
@@ -21,12 +17,12 @@
         <div class="grid-overlay"></div>
     </div>
 
-    <!-- شاشة تسجيل الدخول وإنشاء الحساب المتحركة -->
+    <!-- شاشة تسجيل الدخول وإنشاء الحساب -->
     <div id="auth-screen" class="screen-center">
         <div class="auth-card">
-            <div class="brand-badge">✨ GEMINI AI STUDIO</div>
+            <div class="brand-badge">⚡ CUSTOM AI ENGINE</div>
             <h1 id="auth-title">مرحباً بك مجدداً</h1>
-            <p id="auth-subtitle" class="auth-sub">سجّل دخولك للوصول إلى الدردشة الذكية</p>
+            <p id="auth-subtitle" class="auth-sub">سجّل دخولك للوصول إلى محرك الذكاء الاصطناعي</p>
 
             <form id="auth-form">
                 <div class="input-group">
@@ -36,7 +32,7 @@
                     <input type="password" id="password" placeholder="كلمة المرور" autocomplete="current-password" required>
                 </div>
                 <button type="submit" id="auth-btn" class="primary-btn">
-                    <span id="auth-btn-text">دخول إلى الاستوديو</span>
+                    <span id="auth-btn-text">تشغيل المحرك</span>
                     <span class="btn-arrow">←</span>
                 </button>
             </form>
@@ -49,13 +45,13 @@
         </div>
     </div>
 
-    <!-- واجهة الذكاء الاصطناعي وصناعة الصور بعد التسجيل -->
+    <!-- واجهة المحرك بعد تسجيل الدخول -->
     <div id="studio-screen" class="studio-wrapper hidden">
         <header class="studio-header">
             <div class="header-right">
-                <div class="logo-dot">✦</div>
+                <div class="logo-dot">⚡</div>
                 <div>
-                    <div class="studio-title">استوديو الذكاء الاصطناعي</div>
+                    <div class="studio-title">محرك الذكاء الاصطناعي</div>
                     <div class="user-pill">المستخدم: <strong id="current-user-label"></strong></div>
                 </div>
             </div>
@@ -63,19 +59,18 @@
             <div class="header-controls">
                 <input type="password" id="api-key-input" class="api-input hidden" placeholder="مفتاح API">
                 <button type="button" id="save-key-btn" class="ghost-btn hidden">حفظ المفتاح</button>
-                <button type="button" id="clear-chat-btn" class="ghost-btn">محادثة جديدة</button>
+                <button type="button" id="clear-chat-btn" class="ghost-btn">جلسة جديدة</button>
                 <button type="button" id="logout-btn" class="danger-btn">خروج</button>
             </div>
         </header>
 
         <div class="mode-tabs">
-            <button type="button" class="mode-tab active" data-mode="chat">💬 دردشة الذكاء الاصطناعي</button>
-            <button type="button" class="mode-tab hidden" data-mode="image">🎨 صناعة الصور بالذكاء الاصطناعي</button>
+            <button type="button" class="mode-tab active" data-mode="chat">💬 محرك الدردشة الذكية</button>
+            <button type="button" class="mode-tab hidden" data-mode="image">🎨 محرك صناعة الصور والبنرات</button>
         </div>
 
         <main class="chat-feed" id="chat-feed"></main>
 
-        <!-- قسم صناعة الصور (يظهر للمطور فقط) -->
         <section id="image-options-bar" class="image-bar hidden">
             <div class="style-chips" id="style-chips">
                 <button type="button" class="chip active" data-style="سينمائي واقعي">🎬 سينمائي واقعي</button>
@@ -85,14 +80,13 @@
             </div>
         </section>
 
-        <!-- شريط الإدخال السفلي -->
         <form id="prompt-form" class="prompt-bar">
-            <textarea id="prompt-input" rows="1" placeholder="اكتب رسالتك للذكاء الاصطناعي..." required></textarea>
-            <button type="submit" id="send-prompt-btn" class="send-btn">إرسال ➤</button>
+            <textarea id="prompt-input" rows="1" placeholder="أدخل أمرك أو سؤالك للمحرك..." required></textarea>
+            <button type="submit" id="send-prompt-btn" class="send-btn">تشغيل ➤</button>
         </form>
     </div>
 
     <script src="auth.js"></script>
-    <script src="app.js"></script>
+    <script src="engine.js"></script>
 </body>
 </html>

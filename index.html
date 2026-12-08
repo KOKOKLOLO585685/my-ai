@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استوديو الذكاء الاصطناعي وصناعة الصور</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- خلفية متحركة احترافية -->
+    <div class="ambient-bg" aria-hidden="true">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+        <div class="grid-overlay"></div>
+    </div>
+
+    <!-- شاشة تسجيل الدخول وإنشاء الحساب المتحركة -->
+    <div id="auth-screen" class="screen-center">
+        <div class="auth-card">
+            <div class="brand-badge">✨ GEMINI AI STUDIO</div>
+            <h1 id="auth-title">مرحباً بك مجدداً</h1>
+            <p id="auth-subtitle" class="auth-sub">سجّل دخولك للوصول إلى الدردشة الذكية</p>
+
+            <form id="auth-form">
+                <div class="input-group">
+                    <input type="text" id="username" placeholder="اسم المستخدم" autocomplete="username" required>
+                </div>
+                <div class="input-group">
+                    <input type="password" id="password" placeholder="كلمة المرور" autocomplete="current-password" required>
+                </div>
+                <button type="submit" id="auth-btn" class="primary-btn">
+                    <span id="auth-btn-text">دخول إلى الاستوديو</span>
+                    <span class="btn-arrow">←</span>
+                </button>
+            </form>
+
+            <p class="switch-mode">
+                <span id="switch-text">ليس لديك حساب؟</span>
+                <a href="#" id="switch-link">إنشاء حساب جديد</a>
+            </p>
+            <p id="auth-msg" class="error-msg"></p>
+        </div>
+    </div>
+
+    <!-- واجهة الذكاء الاصطناعي وصناعة الصور بعد التسجيل -->
+    <div id="studio-screen" class="studio-wrapper hidden">
+        <header class="studio-header">
+            <div class="header-right">
+                <div class="logo-dot">✦</div>
+                <div>
+                    <div class="studio-title">استوديو الذكاء الاصطناعي</div>
+                    <div class="user-pill">المستخدم: <strong id="current-user-label"></strong></div>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <input type="password" id="api-key-input" class="api-input hidden" placeholder="مفتاح API">
+                <button type="button" id="save-key-btn" class="ghost-btn hidden">حفظ المفتاح</button>
+                <button type="button" id="clear-chat-btn" class="ghost-btn">محادثة جديدة</button>
+                <button type="button" id="logout-btn" class="danger-btn">خروج</button>
+            </div>
+        </header>
+
+        <div class="mode-tabs">
+            <button type="button" class="mode-tab active" data-mode="chat">💬 دردشة الذكاء الاصطناعي</button>
+            <button type="button" class="mode-tab hidden" data-mode="image">🎨 صناعة الصور بالذكاء الاصطناعي</button>
+        </div>
+
+        <main class="chat-feed" id="chat-feed"></main>
+
+        <!-- قسم صناعة الصور (يظهر للمطور فقط) -->
+        <section id="image-options-bar" class="image-bar hidden">
+            <div class="style-chips" id="style-chips">
+                <button type="button" class="chip active" data-style="سينمائي واقعي">🎬 سينمائي واقعي</button>
+                <button type="button" class="chip" data-style="أنمي ثلاثي الأبعاد">✨ أنمي 3D</button>
+                <button type="button" class="chip" data-style="مستقبلي نيون">🌃 نيون مستقبلي</button>
+                <button type="button" class="chip" data-style="لوحة رقمية فنية">🖌️ فن رقمي</button>
+            </div>
+        </section>
+
+        <!-- شريط الإدخال السفلي -->
+        <form id="prompt-form" class="prompt-bar">
+            <textarea id="prompt-input" rows="1" placeholder="اكتب رسالتك للذكاء الاصطناعي..." required></textarea>
+            <button type="submit" id="send-prompt-btn" class="send-btn">إرسال ➤</button>
+        </form>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

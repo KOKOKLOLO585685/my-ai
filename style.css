@@ -96,7 +96,6 @@ body {
     }
 }
 
-/* شاشة الدخول */
 .screen-center {
     position: relative;
     z-index: 1;
@@ -199,7 +198,6 @@ body {
     color: #f87171;
 }
 
-/* تخطيط المحرك مع القائمة الجانبية */
 .app-layout {
     position: relative;
     z-index: 1;
@@ -223,7 +221,6 @@ body {
     flex-direction: column;
     gap: 10px;
     max-height: calc(100vh - 24px);
-    transition: transform 0.25s ease, width 0.25s ease;
 }
 
 .chats-sidebar.collapsed {
@@ -246,11 +243,6 @@ body {
     font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
-    transition: filter 0.2s;
-}
-
-.new-chat-btn:hover {
-    filter: brightness(1.12);
 }
 
 .sidebar-label {
@@ -279,7 +271,6 @@ body {
     color: #cbd5e1;
     cursor: pointer;
     font-size: 13px;
-    transition: all 0.2s;
 }
 
 .chat-item:hover {
@@ -314,6 +305,71 @@ body {
 .chat-item-del:hover {
     color: #f87171;
     background: rgba(239, 68, 68, 0.15);
+}
+
+.dev-inspector-panel {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-glass);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 240px;
+}
+
+.dev-search-input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(15, 23, 42, 0.9);
+    color: var(--text-main);
+    font-size: 12.5px;
+    outline: none;
+}
+
+.dev-users-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 135px;
+}
+
+.dev-user-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(30, 41, 59, 0.55);
+    border: 1px solid transparent;
+    color: #e2e8f0;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.dev-user-row:hover {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.4);
+}
+
+.dev-user-row.active {
+    background: rgba(99, 102, 241, 0.25);
+    border-color: #818cf8;
+    font-weight: 700;
+}
+
+.dev-user-badge {
+    font-size: 11px;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+
+.full-width {
+    width: 100%;
+    text-align: center;
 }
 
 .studio-wrapper {
@@ -353,10 +409,6 @@ body {
     color: #fff;
     font-size: 16px;
     cursor: pointer;
-}
-
-.icon-btn:hover {
-    border-color: #38bdf8;
 }
 
 .mobile-only {
@@ -411,10 +463,6 @@ body {
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
-}
-
-.ghost-btn:hover {
-    border-color: #38bdf8;
 }
 
 .danger-btn {
@@ -572,7 +620,6 @@ body {
     font-weight: 700;
 }
 
-/* معاينة الصورة المرفقة */
 .image-preview-bar {
     display: flex;
     align-items: center;
@@ -609,7 +656,6 @@ body {
     cursor: pointer;
 }
 
-/* شريط الإدخال السفلي */
 .prompt-bar {
     display: flex;
     gap: 8px;
@@ -631,12 +677,6 @@ body {
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
-    transition: border-color 0.2s, background 0.2s;
-}
-
-.attach-btn:hover {
-    border-color: #38bdf8;
-    background: rgba(56, 189, 248, 0.16);
 }
 
 #prompt-input {

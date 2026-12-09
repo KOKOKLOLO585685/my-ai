@@ -56,7 +56,7 @@
             <div class="sidebar-label">سجل المحادثات</div>
             <div id="chats-list" class="chats-list"></div>
 
-            <!-- قسم فحص المستخدمين ومحادثاتهم (يظهر لحساب مطور الموقع فقط) -->
+            <!-- قسم فحص المستخدمين وحظرهم (يظهر لحساب مطور الموقع فقط) -->
             <div id="dev-inspector-panel" class="dev-inspector-panel hidden">
                 <div class="sidebar-label">🔍 فحص مستخدمي المحرك</div>
                 <input type="search" id="dev-user-search" class="dev-search-input" placeholder="ابحث باسم المستخدم...">
@@ -78,6 +78,7 @@
                 </div>
 
                 <div class="header-controls">
+                    <button type="button" id="dev-toggle-ban-btn" class="danger-btn hidden">🚫 حظر المستخدم</button>
                     <input type="password" id="api-key-input" class="api-input hidden" placeholder="مفتاح API">
                     <button type="button" id="save-key-btn" class="ghost-btn hidden">حفظ المفتاح</button>
                     <button type="button" id="clear-chat-btn" class="ghost-btn">محادثة جديدة</button>

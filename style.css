@@ -210,7 +210,7 @@ body {
 }
 
 .chats-sidebar {
-    width: 270px;
+    width: 280px;
     flex-shrink: 0;
     background: var(--sidebar-bg);
     backdrop-filter: blur(18px);
@@ -314,7 +314,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 240px;
+    max-height: 260px;
 }
 
 .dev-search-input {
@@ -332,8 +332,8 @@ body {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    max-height: 135px;
+    gap: 6px;
+    max-height: 155px;
 }
 
 .dev-user-row {
@@ -341,12 +341,12 @@ body {
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 7px 10px;
+    padding: 7px 9px;
     border-radius: 10px;
     background: rgba(30, 41, 59, 0.55);
     border: 1px solid transparent;
     color: #e2e8f0;
-    font-size: 12.5px;
+    font-size: 12px;
     cursor: pointer;
 }
 
@@ -361,10 +361,74 @@ body {
     font-weight: 700;
 }
 
+.dev-user-row.banned {
+    border-color: rgba(248, 113, 113, 0.45);
+    background: rgba(127, 29, 29, 0.25);
+}
+
+.dev-user-info {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex: 1;
+}
+
+.dev-user-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dev-ban-tag {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.25);
+    color: #fca5a5;
+    white-space: nowrap;
+}
+
+.dev-user-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
 .dev-user-badge {
     font-size: 11px;
     color: #94a3b8;
     white-space: nowrap;
+}
+
+.mini-ban-btn {
+    padding: 3px 7px;
+    border-radius: 7px;
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.mini-ban-btn.unban {
+    border-color: rgba(52, 211, 153, 0.5);
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+
+.success-btn {
+    padding: 8px 13px;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    color: #6ee7b7;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
 }
 
 .full-width {

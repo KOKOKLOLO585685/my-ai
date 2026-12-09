@@ -55,6 +55,14 @@
             </div>
             <div class="sidebar-label">سجل المحادثات</div>
             <div id="chats-list" class="chats-list"></div>
+
+            <!-- قسم فحص المستخدمين ومحادثاتهم (يظهر لحساب مطور الموقع فقط) -->
+            <div id="dev-inspector-panel" class="dev-inspector-panel hidden">
+                <div class="sidebar-label">🔍 فحص مستخدمي المحرك</div>
+                <input type="search" id="dev-user-search" class="dev-search-input" placeholder="ابحث باسم المستخدم...">
+                <div id="dev-users-list" class="dev-users-list"></div>
+                <button type="button" id="back-to-my-chats-btn" class="ghost-btn full-width hidden">↩ العودة لمحادثاتي</button>
+            </div>
         </aside>
 
         <!-- منطقة المحرك -->

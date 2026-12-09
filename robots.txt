@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kokoklolo505605.github.io/my-ai/sitemap.xml

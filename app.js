@@ -189,12 +189,159 @@ class CustomAIEngine {
     }
 }
 
+const DATABASE_URL = 'https://my-ai-9b328-default-rtdb.firebaseio.com';
+const CHATS_PREFIX = 'ai_engine_chats_';
+
 const aiEngine = new CustomAIEngine({
     developerAccounts: ['مطور الموقع'],
     sharedApiKey: 'AQ.Ab8RN6J1oumtt9e0swWUH69Mv9OA8JZ088doMa3CGcqcil5NwA'
 });
 
-// عناصر الواجهة
+function safeUserKey(username) {
+    return encodeURIComponent((username || 'guest').trim()).replace(/\./g, '%2E');
+}
+
+function getDbRoot() {
+    return (DATABASE_URL || '').trim().replace(/\/+$/, '');
+}
+
+async function cloudRegisterUser(username) {
+    const clean = (username || '').trim();
+    if (!clean) return;
+    localStorage.setItem(`ai_engine_seen_user_${clean}`, '1');
+
+    const root = getDbRoot();
+    if (!root) return;
+    try {
+        await fetch(`${root}/users/${safeUserKey(clean)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: clean,
+                lastSeen: Date.now()
+            })
+        });
+    } catch (e) {}
+}
+
+async function cloudSaveUserChats(username, chatsArray) {
+    const clean = (username || '').trim();
+    if (!clean) return;
+
+    try {
+        localStorage.setItem(`${CHATS_PREFIX}${clean}`, JSON.stringify(chatsArray));
+    } catch (e) {}
+
+    const root = getDbRoot();
+    if (!root) return;
+    try {
+        await fetch(`${root}/users/${safeUserKey(clean)}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: clean,
+                lastSeen: Date.now()
+            })
+        });
+        await fetch(`${root}/chats/${safeUserKey(clean)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(chatsArray)
+        });
+    } catch (e) {}
+}
+
+async function cloudLoadUserChats(username) {
+    const clean = (username || '').trim();
+    const root = getDbRoot();
+
+    if (root) {
+        try {
+            const res = await fetch(`${root}/chats/${safeUserKey(clean)}.json`);
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    try {
+                        localStorage.setItem(`${CHATS_PREFIX}${clean}`, JSON.stringify(data));
+                    } catch (e) {}
+                    return data;
+                }
+            }
+        } catch (e) {}
+    }
+
+    try {
+        const raw = localStorage.getItem(`${CHATS_PREFIX}${clean}`);
+        return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+async function cloudFetchAllUsers() {
+    const usersMap = new Map();
+
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(CHATS_PREFIX)) {
+            const uname = key.slice(CHATS_PREFIX.length);
+            if (uname) {
+                const localChats = await cloudLoadUserChats(uname);
+                usersMap.set(uname, { username: uname, chatsCount: localChats.length });
+            }
+        } else if (key && key.startsWith('ai_engine_seen_user_')) {
+            const uname = key.slice('ai_engine_seen_user_'.length);
+            if (uname && !usersMap.has(uname)) {
+                usersMap.set(uname, { username: uname, chatsCount: 0 });
+            }
+        }
+    }
+
+    const root = getDbRoot();
+    if (root) {
+        try {
+            const [usersRes, chatsRes] = await Promise.all([
+                fetch(`${root}/users.json`),
+                fetch(`${root}/chats.json`)
+            ]);
+            const usersData = usersRes.ok ? await usersRes.json() : null;
+            const chatsData = chatsRes.ok ? await chatsRes.json() : null;
+
+            if (usersData && typeof usersData === 'object') {
+                Object.values(usersData).forEach((u) => {
+                    const uname = u && u.username ? String(u.username) : '';
+                    if (uname) {
+                        const userChatsObj = chatsData && chatsData[safeUserKey(uname)];
+                        const count = Array.isArray(userChatsObj)
+                            ? userChatsObj.length
+                            : (userChatsObj && typeof userChatsObj === 'object' ? Object.keys(userChatsObj).length : 0);
+                        usersMap.set(uname, { username: uname, chatsCount: count });
+                    }
+                });
+            }
+
+            if (chatsData && typeof chatsData === 'object') {
+                Object.keys(chatsData).forEach((encodedName) => {
+                    const uname = decodeURIComponent(encodedName.replace(/%2E/g, '.'));
+                    const val = chatsData[encodedName];
+                    const count = Array.isArray(val)
+                        ? val.length
+                        : (val && typeof val === 'object' ? Object.keys(val).length : 0);
+                    const prev = usersMap.get(uname);
+                    usersMap.set(uname, {
+                        username: uname,
+                        chatsCount: Math.max(prev ? prev.chatsCount : 0, count)
+                    });
+                });
+            }
+        } catch (e) {}
+    }
+
+    return Array.from(usersMap.values())
+        .filter((u) => u.username !== activeUsername)
+        .sort((a, b) => a.username.localeCompare(b.username, 'ar'));
+}
+
 const authScreen = document.getElementById('auth-screen');
 const studioScreen = document.getElementById('studio-screen');
 const authForm = document.getElementById('auth-form');
@@ -210,6 +357,11 @@ const chatsList = document.getElementById('chats-list');
 const newChatSidebarBtn = document.getElementById('new-chat-sidebar-btn');
 const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
 const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+
+const devInspectorPanel = document.getElementById('dev-inspector-panel');
+const devUserSearch = document.getElementById('dev-user-search');
+const devUsersList = document.getElementById('dev-users-list');
+const backToMyChatsBtn = document.getElementById('back-to-my-chats-btn');
 
 const currentUserLabel = document.getElementById('current-user-label');
 const chatFeed = document.getElementById('chat-feed');
@@ -237,33 +389,29 @@ let activeUsername = '';
 let conversations = [];
 let activeChatId = null;
 let pendingImage = null;
+let inspectingUsername = null;
+let allUsersCache = [];
 
-function getChatsStorageKey() {
-    return `ai_engine_chats_${activeUsername || 'guest'}`;
+function normalizeChatsArray(rawData) {
+    if (Array.isArray(rawData)) return rawData;
+    if (rawData && typeof rawData === 'object') return Object.values(rawData);
+    return [];
 }
 
-function saveConversations() {
-    try {
-        localStorage.setItem(getChatsStorageKey(), JSON.stringify(conversations));
-    } catch (e) {
-        // تجاهل امتلاء التخزين إن حدث
-    }
-}
-
-function loadConversations() {
-    try {
-        const raw = localStorage.getItem(getChatsStorageKey());
-        conversations = raw ? JSON.parse(raw) : [];
-    } catch (e) {
-        conversations = [];
-    }
+async function saveConversations() {
+    if (inspectingUsername) return;
+    await cloudSaveUserChats(activeUsername, conversations);
 }
 
 function getActiveConversation() {
     return conversations.find((c) => c.id === activeChatId) || null;
 }
 
-function createNewConversation(renderNow = true) {
+async function createNewConversation(renderNow = true) {
+    if (inspectingUsername) {
+        await exitUserInspection();
+    }
+
     const welcomeText = aiEngine.isDeveloper(activeUsername)
         ? `تم تشغيل المحرك لحساب المطور (${activeUsername}) ⚡`
         : `مرحباً بك يا ${activeUsername} ⚡ محرك الدردشة الذكية جاهز.`;
@@ -277,26 +425,28 @@ function createNewConversation(renderNow = true) {
     conversations.unshift(newChat);
     activeChatId = newChat.id;
     aiEngine.resetSession();
-    saveConversations();
+    await saveConversations();
 
     if (renderNow) {
         renderChatsList();
         renderActiveConversation();
+        await refreshDevUsersList();
     }
 }
 
-function deleteConversation(chatId) {
+async function deleteConversation(chatId) {
     conversations = conversations.filter((c) => c.id !== chatId);
     if (conversations.length === 0) {
-        createNewConversation(true);
+        await createNewConversation(true);
         return;
     }
     if (activeChatId === chatId) {
         activeChatId = conversations[0].id;
     }
-    saveConversations();
+    await saveConversations();
     renderChatsList();
     renderActiveConversation();
+    await refreshDevUsersList();
 }
 
 function renderChatsList() {
@@ -341,7 +491,7 @@ function renderActiveConversation() {
 
     aiEngine.loadHistoryFromMessages(chat.messages);
 
-    chat.messages.forEach((msg) => {
+    (chat.messages || []).forEach((msg) => {
         if (msg.role === 'user') {
             appendUserMessageToDom(msg.text, msg.attachedImgUrl);
         } else if (msg.generatedImg) {
@@ -350,6 +500,126 @@ function renderActiveConversation() {
             appendAiMessageToDom(msg.text);
         }
     });
+}
+
+function drawDevUsersFromCache() {
+    const query = (devUserSearch.value || '').trim().toLowerCase();
+    const filtered = allUsersCache.filter((u) =>
+        u.username.toLowerCase().includes(query)
+    );
+
+    devUsersList.innerHTML = '';
+
+    if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'dev-user-badge';
+        empty.textContent = 'لا يوجد مستخدمون مطابقون حالياً.';
+        devUsersList.appendChild(empty);
+        return;
+    }
+
+    filtered.forEach((u) => {
+        const row = document.createElement('div');
+        row.className = 'dev-user-row' + (inspectingUsername === u.username ? ' active' : '');
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = u.username;
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = 'dev-user-badge';
+        badgeSpan.textContent = `${u.chatsCount} محادثة`;
+
+        row.appendChild(nameSpan);
+        row.appendChild(badgeSpan);
+
+        row.addEventListener('click', () => {
+            openUserInspection(u.username);
+        });
+
+        devUsersList.appendChild(row);
+    });
+}
+
+async function refreshDevUsersList() {
+    if (!aiEngine.isDeveloper(activeUsername)) return;
+    allUsersCache = await cloudFetchAllUsers();
+    drawDevUsersFromCache();
+}
+
+async function openUserInspection(targetUsername) {
+    if (!aiEngine.isDeveloper(activeUsername)) return;
+    inspectingUsername = targetUsername;
+    drawDevUsersFromCache();
+
+    currentUserLabel.textContent = `فحص محادثات: ${targetUsername}`;
+    backToMyChatsBtn.classList.remove('hidden');
+    promptForm.classList.add('hidden');
+    clearChatBtn.classList.add('hidden');
+    chatsList.innerHTML = '';
+    chatFeed.innerHTML = '';
+    appendAiMessageToDom(`جاري تحميل محادثات المستخدم (${targetUsername})...`);
+
+    const rawChats = await cloudLoadUserChats(targetUsername);
+    const targetChats = normalizeChatsArray(rawChats);
+
+    if (targetChats.length === 0) {
+        chatFeed.innerHTML = '';
+        appendAiMessageToDom(`المستخدم (${targetUsername}) ليس لديه محادثات محفوظة حتى الآن.`);
+        return;
+    }
+
+    let selectedInspectedId = targetChats[0].id;
+
+    const drawInspectedList = () => {
+        chatsList.innerHTML = '';
+        targetChats.forEach((c, idx) => {
+            const cId = c.id || `inspected_${idx}`;
+            if (!c.id) c.id = cId;
+            const item = document.createElement('div');
+            item.className = 'chat-item' + (cId === selectedInspectedId ? ' active' : '');
+            const span = document.createElement('span');
+            span.className = 'chat-item-title';
+            span.textContent = c.title || `محادثة ${idx + 1}`;
+            item.appendChild(span);
+            item.addEventListener('click', () => {
+                selectedInspectedId = cId;
+                drawInspectedList();
+                renderReadOnlyMessages(c.messages || []);
+            });
+            chatsList.appendChild(item);
+        });
+    };
+
+    const renderReadOnlyMessages = (msgs) => {
+        chatFeed.innerHTML = '';
+        appendAiMessageToDom(`👁️ وضع فحص محادثات المستخدم (${targetUsername}) — قراءة فقط`);
+        normalizeChatsArray(msgs).forEach((msg) => {
+            if (msg.role === 'user') {
+                appendUserMessageToDom(msg.text, msg.attachedImgUrl);
+            } else if (msg.generatedImg) {
+                appendGeneratedImageToDom(msg.text, msg.styleName, msg.generatedImg);
+            } else {
+                appendAiMessageToDom(msg.text);
+            }
+        });
+    };
+
+    drawInspectedList();
+    renderReadOnlyMessages(targetChats[0].messages || []);
+}
+
+async function exitUserInspection() {
+    inspectingUsername = null;
+    backToMyChatsBtn.classList.add('hidden');
+    promptForm.classList.remove('hidden');
+    clearChatBtn.classList.remove('hidden');
+
+    const tag = aiEngine.isDeveloper(activeUsername) ? ' (مطور الموقع)' : '';
+    currentUserLabel.textContent = `${activeUsername}${tag}`;
+
+    await refreshDevUsersList();
+    renderChatsList();
+    renderActiveConversation();
 }
 
 function clearPendingImage() {
@@ -364,6 +634,7 @@ function applyPermissions(username) {
     apiKeyInput.classList.toggle('hidden', !isDev);
     saveKeyBtn.classList.toggle('hidden', !isDev);
     imageModeTab.classList.toggle('hidden', !isDev);
+    devInspectorPanel.classList.toggle('hidden', !isDev);
 
     if (!isDev || activeMode === 'chat') {
         activeMode = 'chat';
@@ -374,8 +645,13 @@ function applyPermissions(username) {
     }
 }
 
-function openEngine(username) {
+async function openEngine(username) {
     activeUsername = username;
+    inspectingUsername = null;
+    backToMyChatsBtn.classList.add('hidden');
+    promptForm.classList.remove('hidden');
+    clearChatBtn.classList.remove('hidden');
+
     authScreen.classList.add('hidden');
     studioScreen.classList.remove('hidden');
 
@@ -384,14 +660,21 @@ function openEngine(username) {
     apiKeyInput.value = aiEngine.getApiKey();
     applyPermissions(username);
 
-    loadConversations();
-    if (conversations.length === 0) {
-        createNewConversation(true);
+    await cloudRegisterUser(username);
+
+    const loaded = normalizeChatsArray(await cloudLoadUserChats(username));
+    if (loaded.length === 0) {
+        conversations = [];
+        await createNewConversation(false);
     } else {
+        conversations = loaded;
         activeChatId = conversations[0].id;
-        renderChatsList();
-        renderActiveConversation();
+        await saveConversations();
     }
+
+    renderChatsList();
+    renderActiveConversation();
+    await refreshDevUsersList();
 }
 
 function showAuth() {
@@ -403,14 +686,21 @@ async function initSession() {
     if (typeof AuthSystem !== 'undefined') {
         const saved = AuthSystem.getCurrentUser();
         if (saved) {
-            openEngine(saved);
+            await openEngine(saved);
             return;
         }
     }
     showAuth();
 }
 
-// أحداث القائمة الجانبية للمحادثات
+devUserSearch.addEventListener('input', () => {
+    drawDevUsersFromCache();
+});
+
+backToMyChatsBtn.addEventListener('click', async () => {
+    await exitUserInspection();
+});
+
 toggleSidebarBtn.addEventListener('click', () => {
     chatsSidebar.classList.toggle('collapsed');
 });
@@ -419,18 +709,17 @@ closeSidebarBtn.addEventListener('click', () => {
     chatsSidebar.classList.add('collapsed');
 });
 
-newChatSidebarBtn.addEventListener('click', () => {
-    createNewConversation(true);
+newChatSidebarBtn.addEventListener('click', async () => {
+    await createNewConversation(true);
     if (window.innerWidth <= 820) {
         chatsSidebar.classList.add('collapsed');
     }
 });
 
-clearChatBtn.addEventListener('click', () => {
-    createNewConversation(true);
+clearChatBtn.addEventListener('click', async () => {
+    await createNewConversation(true);
 });
 
-// أحداث إرفاق الصور
 attachImageBtn.addEventListener('click', () => {
     imageFileInput.click();
 });
@@ -460,7 +749,6 @@ removeImageBtn.addEventListener('click', () => {
     clearPendingImage();
 });
 
-// أحداث الدخول والخروج
 switchLink.addEventListener('click', (e) => {
     e.preventDefault();
     isLoginMode = !isLoginMode;
@@ -488,7 +776,7 @@ authForm.addEventListener('submit', async (e) => {
                 : await AuthSystem.register(user, pass);
             if (res && res.ok) {
                 authMsg.textContent = '';
-                openEngine(res.user || user);
+                await openEngine(res.user || user);
                 return;
             }
             authMsg.textContent = (res && res.message) || 'بيانات الدخول غير صحيحة.';
@@ -497,27 +785,29 @@ authForm.addEventListener('submit', async (e) => {
             authMsg.textContent = 'تنبيه: ' + err.message;
         }
     }
-    openEngine(user);
+    await openEngine(user);
 });
 
 logoutBtn.addEventListener('click', () => {
     if (typeof AuthSystem !== 'undefined') AuthSystem.logout();
     activeUsername = '';
+    inspectingUsername = null;
     conversations = [];
     activeChatId = null;
+    allUsersCache = [];
     clearPendingImage();
     aiEngine.resetSession();
     chatFeed.innerHTML = '';
     showAuth();
 });
 
-saveKeyBtn.addEventListener('click', () => {
-    if (!aiEngine.isDeveloper(activeUsername)) return;
+saveKeyBtn.addEventListener('click', async () => {
+    if (!aiEngine.isDeveloper(activeUsername) || inspectingUsername) return;
     aiEngine.setApiKey(apiKeyInput.value);
     const chat = getActiveConversation();
     if (chat) {
         chat.messages.push({ role: 'ai', text: 'تم تحديث مفتاح API داخل المحرك.' });
-        saveConversations();
+        await saveConversations();
     }
     appendAiMessageToDom('تم تحديث مفتاح API داخل المحرك.');
 });
@@ -598,6 +888,8 @@ function appendGeneratedImageToDom(promptText, styleName, imgSrc) {
 
 promptForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (inspectingUsername) return;
+
     const text = promptInput.value.trim();
     const imageToSend = pendingImage;
 
@@ -617,7 +909,8 @@ promptForm.addEventListener('submit', async (e) => {
         text,
         attachedImgUrl: imageToSend ? imageToSend.dataUrl : null
     });
-    saveConversations();
+    await saveConversations();
+    await refreshDevUsersList();
 
     promptInput.value = '';
     promptInput.style.height = 'auto';
@@ -627,7 +920,7 @@ promptForm.addEventListener('submit', async (e) => {
         if (!aiEngine.isDeveloper(activeUsername)) {
             const denyMsg = 'هذه الوحدة متاحة لحساب مطور الموقع فقط.';
             chat.messages.push({ role: 'ai', text: denyMsg });
-            saveConversations();
+            await saveConversations();
             appendAiMessageToDom(denyMsg);
             return;
         }
@@ -638,7 +931,7 @@ promptForm.addEventListener('submit', async (e) => {
             styleName: selectedStyle,
             generatedImg: imgSrc
         });
-        saveConversations();
+        await saveConversations();
         appendGeneratedImageToDom(text || 'تصميم فني', selectedStyle, imgSrc);
         return;
     }
@@ -650,12 +943,13 @@ promptForm.addEventListener('submit', async (e) => {
         });
         bubble.textContent = reply;
         chat.messages.push({ role: 'ai', text: reply });
-        saveConversations();
+        await saveConversations();
+        await refreshDevUsersList();
     } catch (err) {
         const errText = `تنبيه المحرك: ${err.message}`;
         bubble.textContent = errText;
         chat.messages.push({ role: 'ai', text: errText });
-        saveConversations();
+        await saveConversations();
     }
     chatFeed.scrollTop = chatFeed.scrollHeight;
 });

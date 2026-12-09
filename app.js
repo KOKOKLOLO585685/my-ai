@@ -191,6 +191,7 @@ class CustomAIEngine {
 
 const DATABASE_URL = 'https://my-ai-9b328-default-rtdb.firebaseio.com';
 const CHATS_PREFIX = 'ai_engine_chats_';
+const BANNED_STORAGE_KEY = 'ai_engine_banned_users';
 
 const aiEngine = new CustomAIEngine({
     developerAccounts: ['مطور الموقع'],
@@ -203,6 +204,84 @@ function safeUserKey(username) {
 
 function getDbRoot() {
     return (DATABASE_URL || '').trim().replace(/\/+$/, '');
+}
+
+function readLocalBannedSet() {
+    try {
+        const raw = localStorage.getItem(BANNED_STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr.map((x) => String(x).trim()) : []);
+    } catch (e) {
+        return new Set();
+    }
+}
+
+function writeLocalBannedSet(setObj) {
+    try {
+        localStorage.setItem(BANNED_STORAGE_KEY, JSON.stringify(Array.from(setObj)));
+    } catch (e) {}
+}
+
+async function cloudFetchBannedUsers() {
+    const bannedSet = readLocalBannedSet();
+    const root = getDbRoot();
+    if (root) {
+        try {
+            const res = await fetch(`${root}/bannedUsers.json`);
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    const cloudSet = new Set(data.filter(Boolean).map((x) => String(x).trim()));
+                    writeLocalBannedSet(cloudSet);
+                    return cloudSet;
+                }
+                if (data && typeof data === 'object') {
+                    const cloudSet = new Set();
+                    Object.entries(data).forEach(([k, v]) => {
+                        if (v) cloudSet.add(decodeURIComponent(String(k).replace(/%2E/g, '.')).trim());
+                    });
+                    writeLocalBannedSet(cloudSet);
+                    return cloudSet;
+                }
+            }
+        } catch (e) {}
+    }
+    return bannedSet;
+}
+
+async function cloudSetUserBanned(username, shouldBan) {
+    const clean = (username || '').trim();
+    if (!clean || aiEngine.isDeveloper(clean)) return;
+
+    const currentSet = await cloudFetchBannedUsers();
+    if (shouldBan) {
+        currentSet.add(clean);
+    } else {
+        currentSet.delete(clean);
+    }
+    writeLocalBannedSet(currentSet);
+
+    const root = getDbRoot();
+    if (root) {
+        try {
+            const payload = {};
+            currentSet.forEach((u) => {
+                payload[safeUserKey(u)] = true;
+            });
+            await fetch(`${root}/bannedUsers.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+        } catch (e) {}
+    }
+}
+
+async function isUserBanned(username) {
+    const clean = (username || '').trim();
+    if (!clean || aiEngine.isDeveloper(clean)) return false;
+    const setObj = await cloudFetchBannedUsers();
+    return setObj.has(clean);
 }
 
 async function cloudRegisterUser(username) {
@@ -280,6 +359,7 @@ async function cloudLoadUserChats(username) {
 
 async function cloudFetchAllUsers() {
     const usersMap = new Map();
+    const bannedSet = await cloudFetchBannedUsers();
 
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
@@ -287,15 +367,29 @@ async function cloudFetchAllUsers() {
             const uname = key.slice(CHATS_PREFIX.length);
             if (uname) {
                 const localChats = await cloudLoadUserChats(uname);
-                usersMap.set(uname, { username: uname, chatsCount: localChats.length });
+                usersMap.set(uname, {
+                    username: uname,
+                    chatsCount: localChats.length,
+                    banned: bannedSet.has(uname)
+                });
             }
         } else if (key && key.startsWith('ai_engine_seen_user_')) {
             const uname = key.slice('ai_engine_seen_user_'.length);
             if (uname && !usersMap.has(uname)) {
-                usersMap.set(uname, { username: uname, chatsCount: 0 });
+                usersMap.set(uname, {
+                    username: uname,
+                    chatsCount: 0,
+                    banned: bannedSet.has(uname)
+                });
             }
         }
     }
+
+    bannedSet.forEach((uname) => {
+        if (uname && !usersMap.has(uname)) {
+            usersMap.set(uname, { username: uname, chatsCount: 0, banned: true });
+        }
+    });
 
     const root = getDbRoot();
     if (root) {
@@ -315,7 +409,11 @@ async function cloudFetchAllUsers() {
                         const count = Array.isArray(userChatsObj)
                             ? userChatsObj.length
                             : (userChatsObj && typeof userChatsObj === 'object' ? Object.keys(userChatsObj).length : 0);
-                        usersMap.set(uname, { username: uname, chatsCount: count });
+                        usersMap.set(uname, {
+                            username: uname,
+                            chatsCount: count,
+                            banned: bannedSet.has(uname)
+                        });
                     }
                 });
             }
@@ -330,7 +428,8 @@ async function cloudFetchAllUsers() {
                     const prev = usersMap.get(uname);
                     usersMap.set(uname, {
                         username: uname,
-                        chatsCount: Math.max(prev ? prev.chatsCount : 0, count)
+                        chatsCount: Math.max(prev ? prev.chatsCount : 0, count),
+                        banned: bannedSet.has(uname)
                     });
                 });
             }
@@ -338,7 +437,7 @@ async function cloudFetchAllUsers() {
     }
 
     return Array.from(usersMap.values())
-        .filter((u) => u.username !== activeUsername)
+        .filter((u) => u.username !== activeUsername && !aiEngine.isDeveloper(u.username))
         .sort((a, b) => a.username.localeCompare(b.username, 'ar'));
 }
 
@@ -362,6 +461,7 @@ const devInspectorPanel = document.getElementById('dev-inspector-panel');
 const devUserSearch = document.getElementById('dev-user-search');
 const devUsersList = document.getElementById('dev-users-list');
 const backToMyChatsBtn = document.getElementById('back-to-my-chats-btn');
+const devToggleBanBtn = document.getElementById('dev-toggle-ban-btn');
 
 const currentUserLabel = document.getElementById('current-user-label');
 const chatFeed = document.getElementById('chat-feed');
@@ -396,6 +496,34 @@ function normalizeChatsArray(rawData) {
     if (Array.isArray(rawData)) return rawData;
     if (rawData && typeof rawData === 'object') return Object.values(rawData);
     return [];
+}
+
+function updateTopBanButtonState() {
+    if (!aiEngine.isDeveloper(activeUsername) || !inspectingUsername) {
+        devToggleBanBtn.classList.add('hidden');
+        return;
+    }
+    const target = allUsersCache.find((u) => u.username === inspectingUsername);
+    const isBanned = Boolean(target && target.banned);
+    devToggleBanBtn.classList.remove('hidden');
+    if (isBanned) {
+        devToggleBanBtn.textContent = '✅ إلغاء حظر المستخدم';
+        devToggleBanBtn.classList.remove('danger-btn');
+        devToggleBanBtn.classList.add('success-btn');
+    } else {
+        devToggleBanBtn.textContent = '🚫 حظر المستخدم';
+        devToggleBanBtn.classList.remove('success-btn');
+        devToggleBanBtn.classList.add('danger-btn');
+    }
+}
+
+async function toggleBanForUser(targetUsername) {
+    if (!aiEngine.isDeveloper(activeUsername) || !targetUsername) return;
+    const found = allUsersCache.find((u) => u.username === targetUsername);
+    const nextBannedState = !(found && found.banned);
+    await cloudSetUserBanned(targetUsername, nextBannedState);
+    await refreshDevUsersList();
+    updateTopBanButtonState();
 }
 
 async function saveConversations() {
@@ -520,17 +648,48 @@ function drawDevUsersFromCache() {
 
     filtered.forEach((u) => {
         const row = document.createElement('div');
-        row.className = 'dev-user-row' + (inspectingUsername === u.username ? ' active' : '');
+        row.className = 'dev-user-row'
+            + (inspectingUsername === u.username ? ' active' : '')
+            + (u.banned ? ' banned' : '');
+
+        const infoDiv = document.createElement('div');
+        infoDiv.className = 'dev-user-info';
 
         const nameSpan = document.createElement('span');
+        nameSpan.className = 'dev-user-name';
         nameSpan.textContent = u.username;
+
+        infoDiv.appendChild(nameSpan);
+
+        if (u.banned) {
+            const banTag = document.createElement('span');
+            banTag.className = 'dev-ban-tag';
+            banTag.textContent = 'محظور';
+            infoDiv.appendChild(banTag);
+        }
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'dev-user-actions';
 
         const badgeSpan = document.createElement('span');
         badgeSpan.className = 'dev-user-badge';
         badgeSpan.textContent = `${u.chatsCount} محادثة`;
 
-        row.appendChild(nameSpan);
-        row.appendChild(badgeSpan);
+        const banBtn = document.createElement('button');
+        banBtn.type = 'button';
+        banBtn.className = 'mini-ban-btn' + (u.banned ? ' unban' : '');
+        banBtn.textContent = u.banned ? 'فك الحظر' : 'حظر';
+        banBtn.title = u.banned ? 'إلغاء حظر المستخدم' : 'حظر المستخدم';
+        banBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            await toggleBanForUser(u.username);
+        });
+
+        actionsDiv.appendChild(badgeSpan);
+        actionsDiv.appendChild(banBtn);
+
+        row.appendChild(infoDiv);
+        row.appendChild(actionsDiv);
 
         row.addEventListener('click', () => {
             openUserInspection(u.username);
@@ -544,12 +703,14 @@ async function refreshDevUsersList() {
     if (!aiEngine.isDeveloper(activeUsername)) return;
     allUsersCache = await cloudFetchAllUsers();
     drawDevUsersFromCache();
+    updateTopBanButtonState();
 }
 
 async function openUserInspection(targetUsername) {
     if (!aiEngine.isDeveloper(activeUsername)) return;
     inspectingUsername = targetUsername;
     drawDevUsersFromCache();
+    updateTopBanButtonState();
 
     currentUserLabel.textContent = `فحص محادثات: ${targetUsername}`;
     backToMyChatsBtn.classList.remove('hidden');
@@ -611,6 +772,7 @@ async function openUserInspection(targetUsername) {
 async function exitUserInspection() {
     inspectingUsername = null;
     backToMyChatsBtn.classList.add('hidden');
+    devToggleBanBtn.classList.add('hidden');
     promptForm.classList.remove('hidden');
     clearChatBtn.classList.remove('hidden');
 
@@ -635,6 +797,7 @@ function applyPermissions(username) {
     saveKeyBtn.classList.toggle('hidden', !isDev);
     imageModeTab.classList.toggle('hidden', !isDev);
     devInspectorPanel.classList.toggle('hidden', !isDev);
+    updateTopBanButtonState();
 
     if (!isDev || activeMode === 'chat') {
         activeMode = 'chat';
@@ -646,9 +809,17 @@ function applyPermissions(username) {
 }
 
 async function openEngine(username) {
+    if (await isUserBanned(username)) {
+        if (typeof AuthSystem !== 'undefined') AuthSystem.logout();
+        showAuth();
+        authMsg.textContent = '🚫 تم حظر هذا الحساب من استخدام المحرك بواسطة مطور الموقع.';
+        return;
+    }
+
     activeUsername = username;
     inspectingUsername = null;
     backToMyChatsBtn.classList.add('hidden');
+    devToggleBanBtn.classList.add('hidden');
     promptForm.classList.remove('hidden');
     clearChatBtn.classList.remove('hidden');
 
@@ -692,6 +863,11 @@ async function initSession() {
     }
     showAuth();
 }
+
+devToggleBanBtn.addEventListener('click', async () => {
+    if (!inspectingUsername) return;
+    await toggleBanForUser(inspectingUsername);
+});
 
 devUserSearch.addEventListener('input', () => {
     drawDevUsersFromCache();
@@ -769,6 +945,11 @@ authForm.addEventListener('submit', async (e) => {
     if (!user || !pass) return;
 
     authMsg.textContent = 'جاري التحقق...';
+    if (await isUserBanned(user)) {
+        authMsg.textContent = '🚫 هذا الحساب محظور من استخدام المحرك.';
+        return;
+    }
+
     if (typeof AuthSystem !== 'undefined') {
         try {
             const res = isLoginMode
@@ -889,6 +1070,13 @@ function appendGeneratedImageToDom(promptText, styleName, imgSrc) {
 promptForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (inspectingUsername) return;
+
+    if (await isUserBanned(activeUsername)) {
+        if (typeof AuthSystem !== 'undefined') AuthSystem.logout();
+        showAuth();
+        authMsg.textContent = '🚫 تم حظر حسابك من استخدام المحرك.';
+        return;
+    }
 
     const text = promptInput.value.trim();
     const imageToSend = pendingImage;

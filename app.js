@@ -28,6 +28,16 @@ class CustomAIEngine {
         this.history = [];
     }
 
+    loadHistoryFromMessages(messages) {
+        this.history = (messages || [])
+            .filter((m) => (m.role === 'user' || m.role === 'ai') && !m.generatedImg)
+            .slice(-12)
+            .map((m) => ({
+                role: m.role === 'ai' ? 'model' : 'user',
+                parts: [{ text: m.text || 'صورة مرفقة' }]
+            }));
+    }
+
     sleep(ms) {
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
@@ -40,7 +50,7 @@ class CustomAIEngine {
             body: JSON.stringify({
                 systemInstruction: {
                     parts: [{
-                        text: 'أنت نواة محرك ذكاء اصطناعي ذكي ومنظم تجيب بدقة ووضوح على جميع الأسئلة والطلبات بلغة المستخدم.'
+                        text: 'أنت نواة محرك ذكاء اصطناعي ذكي ومنظم تجيب بدقة ووضوح على جميع الأسئلة والصور والطلبات بلغة المستخدم.'
                     }]
                 },
                 contents
@@ -61,15 +71,31 @@ class CustomAIEngine {
         return text;
     }
 
-    async ask(promptText, onRetry) {
+    async ask(promptText, imageAttachment, onRetry) {
         const apiKey = this.getApiKey();
         if (!apiKey) {
             throw new Error('لم يتم ضبط مفتاح API بعد. أدخل مفتاحاً صالحاً من Google AI Studio.');
         }
 
+        const userParts = [];
+        if (promptText) {
+            userParts.push({ text: promptText });
+        } else if (imageAttachment) {
+            userParts.push({ text: 'صف هذه الصورة وحلل محتواها بالتفصيل.' });
+        }
+
+        if (imageAttachment && imageAttachment.base64) {
+            userParts.push({
+                inlineData: {
+                    mimeType: imageAttachment.mimeType || 'image/jpeg',
+                    data: imageAttachment.base64
+                }
+            });
+        }
+
         const nextHistory = [
             ...this.history,
-            { role: 'user', parts: [{ text: promptText }] }
+            { role: 'user', parts: userParts }
         ].slice(-12);
 
         let lastErr = null;
@@ -81,9 +107,10 @@ class CustomAIEngine {
                     }
                     const reply = await this.callModel(modelName, nextHistory, apiKey);
                     this.history = [
-                        ...nextHistory,
+                        ...nextHistory.slice(0, -1),
+                        { role: 'user', parts: [{ text: promptText || 'صورة مرفقة' }] },
                         { role: 'model', parts: [{ text: reply }] }
-                    ];
+                    ].slice(-12);
                     return reply;
                 } catch (err) {
                     lastErr = err;
@@ -167,6 +194,7 @@ const aiEngine = new CustomAIEngine({
     sharedApiKey: 'AQ.Ab8RN6J1oumtt9e0swWUH69Mv9OA8JZ088doMa3CGcqcil5NwA'
 });
 
+// عناصر الواجهة
 const authScreen = document.getElementById('auth-screen');
 const studioScreen = document.getElementById('studio-screen');
 const authForm = document.getElementById('auth-form');
@@ -176,6 +204,12 @@ const authBtnText = document.getElementById('auth-btn-text');
 const switchLink = document.getElementById('switch-link');
 const switchText = document.getElementById('switch-text');
 const authMsg = document.getElementById('auth-msg');
+
+const chatsSidebar = document.getElementById('chats-sidebar');
+const chatsList = document.getElementById('chats-list');
+const newChatSidebarBtn = document.getElementById('new-chat-sidebar-btn');
+const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
+const closeSidebarBtn = document.getElementById('close-sidebar-btn');
 
 const currentUserLabel = document.getElementById('current-user-label');
 const chatFeed = document.getElementById('chat-feed');
@@ -189,10 +223,141 @@ const saveKeyBtn = document.getElementById('save-key-btn');
 const clearChatBtn = document.getElementById('clear-chat-btn');
 const logoutBtn = document.getElementById('logout-btn');
 
+const attachImageBtn = document.getElementById('attach-image-btn');
+const imageFileInput = document.getElementById('image-file-input');
+const imagePreviewBar = document.getElementById('image-preview-bar');
+const imagePreviewThumb = document.getElementById('image-preview-thumb');
+const imagePreviewName = document.getElementById('image-preview-name');
+const removeImageBtn = document.getElementById('remove-image-btn');
+
 let isLoginMode = true;
 let activeMode = 'chat';
 let selectedStyle = 'سينمائي واقعي';
 let activeUsername = '';
+let conversations = [];
+let activeChatId = null;
+let pendingImage = null;
+
+function getChatsStorageKey() {
+    return `ai_engine_chats_${activeUsername || 'guest'}`;
+}
+
+function saveConversations() {
+    try {
+        localStorage.setItem(getChatsStorageKey(), JSON.stringify(conversations));
+    } catch (e) {
+        // تجاهل امتلاء التخزين إن حدث
+    }
+}
+
+function loadConversations() {
+    try {
+        const raw = localStorage.getItem(getChatsStorageKey());
+        conversations = raw ? JSON.parse(raw) : [];
+    } catch (e) {
+        conversations = [];
+    }
+}
+
+function getActiveConversation() {
+    return conversations.find((c) => c.id === activeChatId) || null;
+}
+
+function createNewConversation(renderNow = true) {
+    const welcomeText = aiEngine.isDeveloper(activeUsername)
+        ? `تم تشغيل المحرك لحساب المطور (${activeUsername}) ⚡`
+        : `مرحباً بك يا ${activeUsername} ⚡ محرك الدردشة الذكية جاهز.`;
+
+    const newChat = {
+        id: 'chat_' + Date.now(),
+        title: 'محادثة جديدة',
+        messages: [{ role: 'ai', text: welcomeText }]
+    };
+
+    conversations.unshift(newChat);
+    activeChatId = newChat.id;
+    aiEngine.resetSession();
+    saveConversations();
+
+    if (renderNow) {
+        renderChatsList();
+        renderActiveConversation();
+    }
+}
+
+function deleteConversation(chatId) {
+    conversations = conversations.filter((c) => c.id !== chatId);
+    if (conversations.length === 0) {
+        createNewConversation(true);
+        return;
+    }
+    if (activeChatId === chatId) {
+        activeChatId = conversations[0].id;
+    }
+    saveConversations();
+    renderChatsList();
+    renderActiveConversation();
+}
+
+function renderChatsList() {
+    chatsList.innerHTML = '';
+    conversations.forEach((chat) => {
+        const item = document.createElement('div');
+        item.className = 'chat-item' + (chat.id === activeChatId ? ' active' : '');
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'chat-item-title';
+        titleSpan.textContent = chat.title || 'محادثة جديدة';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'chat-item-del';
+        delBtn.title = 'حذف المحادثة';
+        delBtn.textContent = '🗑';
+        delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteConversation(chat.id);
+        });
+
+        item.addEventListener('click', () => {
+            activeChatId = chat.id;
+            renderChatsList();
+            renderActiveConversation();
+            if (window.innerWidth <= 820) {
+                chatsSidebar.classList.add('collapsed');
+            }
+        });
+
+        item.appendChild(titleSpan);
+        item.appendChild(delBtn);
+        chatsList.appendChild(item);
+    });
+}
+
+function renderActiveConversation() {
+    chatFeed.innerHTML = '';
+    const chat = getActiveConversation();
+    if (!chat) return;
+
+    aiEngine.loadHistoryFromMessages(chat.messages);
+
+    chat.messages.forEach((msg) => {
+        if (msg.role === 'user') {
+            appendUserMessageToDom(msg.text, msg.attachedImgUrl);
+        } else if (msg.generatedImg) {
+            appendGeneratedImageToDom(msg.text, msg.styleName, msg.generatedImg);
+        } else {
+            appendAiMessageToDom(msg.text);
+        }
+    });
+}
+
+function clearPendingImage() {
+    pendingImage = null;
+    imageFileInput.value = '';
+    imagePreviewBar.classList.add('hidden');
+    imagePreviewThumb.src = '';
+}
 
 function applyPermissions(username) {
     const isDev = aiEngine.isDeveloper(username);
@@ -219,12 +384,13 @@ function openEngine(username) {
     apiKeyInput.value = aiEngine.getApiKey();
     applyPermissions(username);
 
-    if (chatFeed.children.length === 0) {
-        appendAiMessage(
-            aiEngine.isDeveloper(username)
-                ? `تم تشغيل المحرك لحساب المطور (${username}) ⚡`
-                : `مرحباً بك يا ${username} ⚡ محرك الدردشة الذكية جاهز.`
-        );
+    loadConversations();
+    if (conversations.length === 0) {
+        createNewConversation(true);
+    } else {
+        activeChatId = conversations[0].id;
+        renderChatsList();
+        renderActiveConversation();
     }
 }
 
@@ -244,6 +410,57 @@ async function initSession() {
     showAuth();
 }
 
+// أحداث القائمة الجانبية للمحادثات
+toggleSidebarBtn.addEventListener('click', () => {
+    chatsSidebar.classList.toggle('collapsed');
+});
+
+closeSidebarBtn.addEventListener('click', () => {
+    chatsSidebar.classList.add('collapsed');
+});
+
+newChatSidebarBtn.addEventListener('click', () => {
+    createNewConversation(true);
+    if (window.innerWidth <= 820) {
+        chatsSidebar.classList.add('collapsed');
+    }
+});
+
+clearChatBtn.addEventListener('click', () => {
+    createNewConversation(true);
+});
+
+// أحداث إرفاق الصور
+attachImageBtn.addEventListener('click', () => {
+    imageFileInput.click();
+});
+
+imageFileInput.addEventListener('change', () => {
+    const file = imageFileInput.files && imageFileInput.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+        const dataUrl = reader.result;
+        const base64 = String(dataUrl).split(',')[1] || '';
+        pendingImage = {
+            name: file.name,
+            mimeType: file.type || 'image/jpeg',
+            dataUrl,
+            base64
+        };
+        imagePreviewThumb.src = dataUrl;
+        imagePreviewName.textContent = file.name;
+        imagePreviewBar.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+});
+
+removeImageBtn.addEventListener('click', () => {
+    clearPendingImage();
+});
+
+// أحداث الدخول والخروج
 switchLink.addEventListener('click', (e) => {
     e.preventDefault();
     isLoginMode = !isLoginMode;
@@ -286,6 +503,9 @@ authForm.addEventListener('submit', async (e) => {
 logoutBtn.addEventListener('click', () => {
     if (typeof AuthSystem !== 'undefined') AuthSystem.logout();
     activeUsername = '';
+    conversations = [];
+    activeChatId = null;
+    clearPendingImage();
     aiEngine.resetSession();
     chatFeed.innerHTML = '';
     showAuth();
@@ -294,13 +514,12 @@ logoutBtn.addEventListener('click', () => {
 saveKeyBtn.addEventListener('click', () => {
     if (!aiEngine.isDeveloper(activeUsername)) return;
     aiEngine.setApiKey(apiKeyInput.value);
-    appendAiMessage('تم تحديث مفتاح API داخل المحرك.');
-});
-
-clearChatBtn.addEventListener('click', () => {
-    aiEngine.resetSession();
-    chatFeed.innerHTML = '';
-    appendAiMessage('تم بدء جلسة جديدة في المحرك.');
+    const chat = getActiveConversation();
+    if (chat) {
+        chat.messages.push({ role: 'ai', text: 'تم تحديث مفتاح API داخل المحرك.' });
+        saveConversations();
+    }
+    appendAiMessageToDom('تم تحديث مفتاح API داخل المحرك.');
 });
 
 document.querySelectorAll('.mode-tab').forEach((tab) => {
@@ -327,26 +546,40 @@ document.querySelectorAll('.chip').forEach((chip) => {
     });
 });
 
-function appendUserMessage(text) {
+function appendUserMessageToDom(text, attachedImgUrl) {
     const row = document.createElement('div');
     row.className = 'msg-row user';
-    row.innerHTML = `<div class="msg-bubble"></div>`;
-    row.querySelector('.msg-bubble').textContent = text;
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    if (text) {
+        const p = document.createElement('div');
+        p.textContent = text;
+        bubble.appendChild(p);
+    }
+    if (attachedImgUrl) {
+        const img = document.createElement('img');
+        img.className = 'user-attached-img';
+        img.src = attachedImgUrl;
+        img.alt = 'صورة مرسلة';
+        bubble.appendChild(img);
+    }
+    row.appendChild(bubble);
     chatFeed.appendChild(row);
     chatFeed.scrollTop = chatFeed.scrollHeight;
 }
 
-function appendAiMessage(text) {
+function appendAiMessageToDom(text) {
     const row = document.createElement('div');
     row.className = 'msg-row ai';
     row.innerHTML = `<div class="msg-bubble"></div>`;
-    row.querySelector('.msg-bubble').textContent = text;
+    const bubble = row.querySelector('.msg-bubble');
+    bubble.textContent = text;
     chatFeed.appendChild(row);
     chatFeed.scrollTop = chatFeed.scrollHeight;
-    return row.querySelector('.msg-bubble');
+    return bubble;
 }
 
-function appendGeneratedImage(promptText, styleName, imgSrc) {
+function appendGeneratedImageToDom(promptText, styleName, imgSrc) {
     const row = document.createElement('div');
     row.className = 'msg-row ai';
     row.innerHTML = `
@@ -366,29 +599,63 @@ function appendGeneratedImage(promptText, styleName, imgSrc) {
 promptForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = promptInput.value.trim();
-    if (!text) return;
+    const imageToSend = pendingImage;
 
-    appendUserMessage(text);
+    if (!text && !imageToSend) return;
+
+    const chat = getActiveConversation();
+    if (!chat) return;
+
+    if (chat.title === 'محادثة جديدة') {
+        chat.title = (text || imageToSend.name || 'صورة مرسلة').slice(0, 28);
+        renderChatsList();
+    }
+
+    appendUserMessageToDom(text, imageToSend ? imageToSend.dataUrl : null);
+    chat.messages.push({
+        role: 'user',
+        text,
+        attachedImgUrl: imageToSend ? imageToSend.dataUrl : null
+    });
+    saveConversations();
+
     promptInput.value = '';
     promptInput.style.height = 'auto';
+    clearPendingImage();
 
     if (activeMode === 'image') {
         if (!aiEngine.isDeveloper(activeUsername)) {
-            appendAiMessage('هذه الوحدة متاحة لحساب مطور الموقع فقط.');
+            const denyMsg = 'هذه الوحدة متاحة لحساب مطور الموقع فقط.';
+            chat.messages.push({ role: 'ai', text: denyMsg });
+            saveConversations();
+            appendAiMessageToDom(denyMsg);
             return;
         }
-        const imgSrc = aiEngine.renderArtwork(text, selectedStyle);
-        appendGeneratedImage(text, selectedStyle, imgSrc);
+        const imgSrc = aiEngine.renderArtwork(text || 'تصميم فني', selectedStyle);
+        chat.messages.push({
+            role: 'ai',
+            text: text || 'تصميم فني',
+            styleName: selectedStyle,
+            generatedImg: imgSrc
+        });
+        saveConversations();
+        appendGeneratedImageToDom(text || 'تصميم فني', selectedStyle, imgSrc);
         return;
     }
 
-    const bubble = appendAiMessage('جاري المعالجة في المحرك...');
+    const bubble = appendAiMessageToDom('جاري المعالجة في المحرك...');
     try {
-        bubble.textContent = await aiEngine.ask(text, (modelName) => {
+        const reply = await aiEngine.ask(text, imageToSend, (modelName) => {
             bubble.textContent = `إعادة محاولة عبر النموذج ${modelName}...`;
         });
+        bubble.textContent = reply;
+        chat.messages.push({ role: 'ai', text: reply });
+        saveConversations();
     } catch (err) {
-        bubble.textContent = `تنبيه المحرك: ${err.message}`;
+        const errText = `تنبيه المحرك: ${err.message}`;
+        bubble.textContent = errText;
+        chat.messages.push({ role: 'ai', text: errText });
+        saveConversations();
     }
     chatFeed.scrollTop = chatFeed.scrollHeight;
 });
